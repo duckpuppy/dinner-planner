@@ -57,7 +57,39 @@ describe('isBlockedResponse', () => {
   it('blocks challenge body markers', () => {
     expect(isBlockedResponse(r(200, {}, '<title>Just a moment...</title>'))).toBe(true);
   });
+  it.each([
+    '<html><head><title>Access Denied</title></head><body>x</body></html>',
+    '<html><head><title>Attention Required! | Cloudflare</title></head><body>x</body></html>',
+    '<html><head><title>403 Forbidden</title></head><body>x</body></html>',
+    '<html><head><title>Access Denied | Example Site</title></head><body>x</body></html>',
+  ])('blocks title-anchored block page %#', (html) => {
+    expect(isBlockedResponse(r(200, {}, html))).toBe(true);
+  });
+  it('blocks the _cf_chl_opt marker', () => {
+    const html = `<html><head><title>Recipe</title></head><body><script>window._cf_chl_opt={a:1}</script></body></html>`;
+    expect(isBlockedResponse(r(200, {}, html))).toBe(true);
+  });
+  it('blocks a small title-less stub', () => {
+    expect(isBlockedResponse(r(200, {}, '<html><body>Please enable JS</body></html>'))).toBe(true);
+    expect(isBlockedResponse(r(200, {}, '<html><head><title>  </title></head></html>'))).toBe(true);
+  });
+  it('does not block a normal short page with a real title', () => {
+    const html = '<html><head><title>Best Chili</title></head><body>Chili recipe</body></html>';
+    expect(isBlockedResponse(r(200, {}, html))).toBe(false);
+  });
+  it('does not block a large page with no title', () => {
+    const html = `<html><body>${'<p>recipe text</p>'.repeat(2000)}</body></html>`;
+    expect(html.length).toBeGreaterThan(20_000);
+    expect(isBlockedResponse(r(200, {}, html))).toBe(false);
+  });
+  it('does not treat a title merely containing "Access Denied" text as a block', () => {
+    const html =
+      '<html><head><title>Access Denied Chicken Recipe</title></head><body>ok</body></html>';
+    expect(isBlockedResponse(r(200, {}, html))).toBe(false);
+  });
 });
+
+const PAGE = '<html><head><title>Page</title></head><body>ok</body></html>';
 
 describe('fetchPageWithFallback (local server)', () => {
   let server: http.Server;
@@ -82,19 +114,19 @@ describe('fetchPageWithFallback (local server)', () => {
         }
         switch (mode) {
           case 'block-honest':
-            return ua.startsWith('DinnerPlanner/') ? send(403, 'nope') : send(200, 'ok');
+            return ua.startsWith('DinnerPlanner/') ? send(403, 'nope') : send(200, PAGE);
           case 'block-all':
             return send(403, 'nope');
           case '404':
-            return send(404, 'missing');
+            return send(404, PAGE);
           case '500':
-            return send(500, 'boom');
+            return send(500, PAGE);
           case 'cf-200':
             return req.headers['sec-fetch-mode']
-              ? send(200, 'real')
+              ? send(200, PAGE)
               : send(200, 'challenge body', { 'cf-mitigated': 'challenge' });
           default:
-            return send(200, 'ok');
+            return send(200, PAGE);
         }
       };
       if (delayMs) setTimeout(reply, delayMs);
@@ -176,7 +208,7 @@ describe('fetchPageWithFallback (local server)', () => {
   it('treats cf-mitigated: challenge on a 200 as blocked and falls back', async () => {
     mode = 'cf-200';
     const res = await run();
-    expect(res).toMatchObject({ body: 'real', profile: 'browser', blocked: false });
+    expect(res).toMatchObject({ body: PAGE, profile: 'browser', blocked: false });
     expect(seen).toHaveLength(2);
   });
 

@@ -36,12 +36,28 @@ export const BROWSER_HEADERS: Record<string, string> = {
 
 export type HeaderProfile = 'honest' | 'browser';
 
-const CHALLENGE_MARKERS = ['Just a moment', 'cf-chl', 'Attention Required'];
+const CHALLENGE_MARKERS = ['Just a moment', 'cf-chl', 'Attention Required', '_cf_chl_opt'];
 const BLOCKED_STATUSES = new Set([401, 403, 429, 503]);
 
+/** Bodies smaller than this with no <title> are treated as block/challenge stubs. */
+const STUB_MAX_BYTES = 20_000;
+
+const TITLE_RE = /<title[^>]*>([\s\S]*?)<\/title>/i;
+/** Block-page titles (Akamai, Cloudflare, bare servers), optionally followed by "| Site". */
+const BLOCK_TITLE_RE = /^(access denied|attention required!?|403 forbidden)\s*(\|.*)?$/i;
+
 export function isChallengePage(html: string): boolean {
-  const head = html.slice(0, 20_000);
-  return CHALLENGE_MARKERS.some((m) => head.includes(m));
+  const head = html.slice(0, STUB_MAX_BYTES);
+  if (CHALLENGE_MARKERS.some((m) => head.includes(m))) return true;
+
+  const title = TITLE_RE.exec(head)?.[1]?.replace(/\s+/g, ' ').trim() ?? '';
+  if (title && BLOCK_TITLE_RE.test(title)) return true;
+
+  // Stub heuristic: BOTH a small non-empty body AND no non-empty <title>.
+  // Empty bodies are not flagged (nothing to call a challenge).
+  if (!title && html.length < STUB_MAX_BYTES && html.trim().length > 0) return true;
+
+  return false;
 }
 
 /** True when a response looks like a bot block / challenge rather than real content. */
