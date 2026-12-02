@@ -13,6 +13,8 @@ import {
   HONEST_HEADERS,
   fetchPageWithFallback,
   isBlockedResponse,
+  isChallengePage,
+  isStubPage,
 } from '../services/fetchPage.js';
 
 describe('header profiles', () => {
@@ -72,6 +74,32 @@ describe('isBlockedResponse', () => {
   it('blocks a small title-less stub', () => {
     expect(isBlockedResponse(r(200, {}, '<html><body>Please enable JS</body></html>'))).toBe(true);
     expect(isBlockedResponse(r(200, {}, '<html><head><title>  </title></head></html>'))).toBe(true);
+  });
+  describe('stub rule is limited to 2xx', () => {
+    const stub = '<html><body>Please enable JS</body></html>';
+    it('blocks a title-less stub on 200', () => {
+      expect(isBlockedResponse(r(200, {}, stub))).toBe(true);
+    });
+    it.each([404, 500])('does not block a title-less stub on %i', (s) => {
+      expect(isBlockedResponse(r(s, {}, stub))).toBe(false);
+    });
+    it('still blocks a title-less stub on 403 (by status)', () => {
+      expect(isBlockedResponse(r(403, {}, stub))).toBe(true);
+    });
+    it.each([200, 404])('keeps block-page title and _cf_chl_opt blocked on %i', (s) => {
+      expect(
+        isBlockedResponse(r(s, {}, '<html><head><title>Access Denied</title></head></html>'))
+      ).toBe(true);
+      expect(
+        isBlockedResponse(r(s, {}, '<title>Recipe</title><script>_cf_chl_opt={}</script>'))
+      ).toBe(true);
+    });
+    it('isChallengePage ignores stubs; isStubPage detects them', () => {
+      expect(isChallengePage(stub)).toBe(false);
+      expect(isStubPage(stub)).toBe(true);
+      expect(isStubPage('')).toBe(false);
+      expect(isStubPage('<title>Real</title><p>x</p>')).toBe(false);
+    });
   });
   it('does not block a normal short page with a real title', () => {
     const html = '<html><head><title>Best Chili</title></head><body>Chili recipe</body></html>';

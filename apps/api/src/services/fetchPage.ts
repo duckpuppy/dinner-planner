@@ -46,18 +46,27 @@ const TITLE_RE = /<title[^>]*>([\s\S]*?)<\/title>/i;
 /** Block-page titles (Akamai, Cloudflare, bare servers), optionally followed by "| Site". */
 const BLOCK_TITLE_RE = /^(access denied|attention required!?|403 forbidden)\s*(\|.*)?$/i;
 
+function extractTitle(head: string): string {
+  return TITLE_RE.exec(head)?.[1]?.replace(/\s+/g, ' ').trim() ?? '';
+}
+
+/** Status-independent challenge detection: known markers or a block-page title. */
 export function isChallengePage(html: string): boolean {
   const head = html.slice(0, STUB_MAX_BYTES);
   if (CHALLENGE_MARKERS.some((m) => head.includes(m))) return true;
 
-  const title = TITLE_RE.exec(head)?.[1]?.replace(/\s+/g, ' ').trim() ?? '';
-  if (title && BLOCK_TITLE_RE.test(title)) return true;
+  const title = extractTitle(head);
+  return title !== '' && BLOCK_TITLE_RE.test(title);
+}
 
-  // Stub heuristic: BOTH a small non-empty body AND no non-empty <title>.
-  // Empty bodies are not flagged (nothing to call a challenge).
-  if (!title && html.length < STUB_MAX_BYTES && html.trim().length > 0) return true;
-
-  return false;
+/**
+ * Stub heuristic: BOTH a small non-empty body AND no non-empty <title>.
+ * Empty bodies are not flagged (nothing to call a challenge). Only meaningful for
+ * 2xx responses: real 4xx/5xx error pages are often title-less (see isBlockedResponse).
+ */
+export function isStubPage(html: string): boolean {
+  if (html.length >= STUB_MAX_BYTES || html.trim().length === 0) return false;
+  return extractTitle(html.slice(0, STUB_MAX_BYTES)) === '';
 }
 
 /** True when a response looks like a bot block / challenge rather than real content. */
@@ -68,7 +77,8 @@ export function isBlockedResponse(
   const mitigated = res.headers?.['cf-mitigated'];
   const value = Array.isArray(mitigated) ? mitigated.join(',') : (mitigated ?? '');
   if (value.toLowerCase().includes('challenge')) return true;
-  return isChallengePage(res.body);
+  if (isChallengePage(res.body)) return true;
+  return res.status >= 200 && res.status < 300 && isStubPage(res.body);
 }
 
 export interface FetchPageResult extends SafeFetchResult {
