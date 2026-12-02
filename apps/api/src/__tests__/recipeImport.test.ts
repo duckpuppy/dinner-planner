@@ -34,7 +34,7 @@ vi.mock('../services/safeFetch.js', async (importOriginal) => {
 
 // Helper: wrap a recipe object in a minimal HTML page with JSON-LD
 function makeHtml(jsonLd: unknown): string {
-  return `<html><head><script type="application/ld+json">${JSON.stringify(jsonLd)}</script></head><body></body></html>`;
+  return `<html><head><title>Recipe</title><script type="application/ld+json">${JSON.stringify(jsonLd)}</script></head><body></body></html>`;
 }
 
 const BASE_RECIPE = {
@@ -598,13 +598,19 @@ describe('importRecipeFromUrl', () => {
   });
 
   it('does not retry a 404', async () => {
-    mockedSafeFetch.mockResolvedValue({ ...okResult('missing'), status: 404, ok: false });
+    mockedSafeFetch.mockResolvedValue({
+      ...okResult('<html><head><title>Not Found</title></head></html>'),
+      status: 404,
+      ok: false,
+    });
     await expect(importRecipeFromUrl('https://example.com/recipe')).rejects.toThrow('HTTP 404');
     expect(mockedSafeFetch).toHaveBeenCalledTimes(1);
   });
 
   it('throws when page has no recipe', async () => {
-    mockedSafeFetch.mockResolvedValue(okResult('<html><body>No recipe</body></html>'));
+    mockedSafeFetch.mockResolvedValue(
+      okResult('<html><head><title>Page</title></head><body>No recipe</body></html>')
+    );
     await expect(importRecipeFromUrl('https://example.com')).rejects.toThrow(
       'No recipe data found'
     );

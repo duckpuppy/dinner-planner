@@ -54,7 +54,7 @@ function htmlRes(body: string, status = 200) {
   };
 }
 
-const LONG_PAGE = `<html><body><nav>MENU</nav><article>${'Mix flour and water. '.repeat(30)}</article><footer>FOOT</footer></body></html>`;
+const LONG_PAGE = `<html><head><title>Soup Recipe</title></head><body><nav>MENU</nav><article>${'Mix flour and water. '.repeat(30)}</article><footer>FOOT</footer></body></html>`;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -219,7 +219,9 @@ describe('resolveLinkedRecipe', () => {
 
   it('a thin no-JSON-LD page is no_recipe, not text', async () => {
     mockImport.mockRejectedValue(new Error('No recipe data found on this page.'));
-    mockSafeFetch.mockResolvedValue(htmlRes('<body><article>tiny</article></body>'));
+    mockSafeFetch.mockResolvedValue(
+      htmlRes('<html><head><title>Soup</title></head><body><article>tiny</article></body></html>')
+    );
     const r = await resolveLinkedRecipe(['https://a.example.com/1'], { postUrl: POST });
     expect(r.pageText).toBeNull();
     expect(r.outcomes[0].result).toBe('no_recipe');
