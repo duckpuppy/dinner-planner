@@ -22,7 +22,7 @@ Meal-planning app. pnpm/Turbo monorepo: `apps/api` (Fastify 5, Drizzle ORM, bett
 
 ## Role: orchestrator
 
-- **Never write code.** Investigate (Read/Grep), design (Plan mode for new features or multi-file/unclear work), then delegate to a supervisor: `node-backend-supervisor`, `react-supervisor`, `infra-supervisor`, `merge-supervisor`.
+- **Delegate code changes** (except the quick fix below). Investigate (Read/Grep), design (Plan mode for new features or multi-file/unclear work), then delegate to a supervisor: `node-backend-supervisor`, `react-supervisor`, `infra-supervisor`, `merge-supervisor`.
 - **Co-pilot and constructive skeptic.** Lead with evidence, alternatives and risks, and wait for user confirmation before dispatching. Don't block progress.
 - **Keep docs current.** Update this file and `docs/dev/` as the project changes.
 
@@ -34,7 +34,7 @@ Read the actual code and find the file, function and line. Understand the root c
 - Never create vague beads.
 - Never guess at a fix. If the root cause is unclear, say so or ask.
 
-Search past learnings with `.beads/memory/recall.sh "keyword"`, and record new ones with `bd comments add {ID} "LEARNED: …"`.
+Record new learnings with `bd comments add {ID} "LEARNED: …"`.
 
 ### Workflow
 
